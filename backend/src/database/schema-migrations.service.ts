@@ -11,6 +11,7 @@ export class SchemaMigrationsService implements OnModuleInit {
 
   async onModuleInit() {
     await this.ensureCourseLanguages()
+    await this.renameHomeLaborCategory()
     await this.ensureEnrollmentOrderIdWidth()
     await this.ensureCoursePopular()
     await this.ensureCourseDiscountPercent()
@@ -35,6 +36,27 @@ export class SchemaMigrationsService implements OnModuleInit {
     }
   }
 
+  /** Catalog label: Home Labor → Workplace Safety (idempotent). */
+  private async renameHomeLaborCategory() {
+    try {
+      const result = await this.dataSource.query(
+        `UPDATE categories
+         SET name = 'Workplace Safety',
+             slug = CASE
+               WHEN slug IN ('home-labor', 'home_labor', 'homelabor') THEN 'workplace-safety'
+               ELSE slug
+             END
+         WHERE LOWER(TRIM(name)) IN ('home labor', 'home-labor')`,
+      )
+      const affected = Number(result?.affectedRows ?? result?.affected ?? 0)
+      if (affected > 0) {
+        this.log.log(`Renamed ${affected} categor(y/ies) from Home Labor to Workplace Safety`)
+      }
+    } catch (e) {
+      this.log.warn(`renameHomeLaborCategory skipped: ${e instanceof Error ? e.message : e}`)
+    }
+  }
+
   private async ensureCourseLanguages() {
     await this.dataSource.query(`
       CREATE TABLE IF NOT EXISTS course_languages (
@@ -46,7 +68,9 @@ export class SchemaMigrationsService implements OnModuleInit {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `)
     await this.dataSource.query(
-      `INSERT IGNORE INTO course_languages (id, code, name) VALUES ('lang-en', 'en', 'English')`,
+      `INSERT IGNORE INTO course_languages (id, code, name) VALUES
+        ('lang-en', 'en', 'English'),
+        ('lang-es', 'es', 'Spanish')`,
     )
     const idLen = await this.dataSource.query<{ len: number | string }[]>(
       `SELECT CHARACTER_MAXIMUM_LENGTH AS len

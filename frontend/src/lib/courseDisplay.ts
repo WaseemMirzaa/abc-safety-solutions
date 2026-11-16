@@ -53,6 +53,8 @@ export function displayCourseDescription(course: Course): string {
 
 export function displayCategoryName(cat: Category): string {
   const raw = isSeedCategoryId(cat.id) ? localizedCategoryName(cat.id, cat.name) : cat.name
+  const key = raw.trim().toLowerCase()
+  if (key === 'home labor' || key === 'home-labor') return 'Workplace Safety'
   return toInitCap(raw)
 }
 

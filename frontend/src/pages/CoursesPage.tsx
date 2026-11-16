@@ -49,11 +49,6 @@ export function CoursesPage() {
   const [catId, setCatId] = useState<string>('all')
   const [langId, setLangId] = useState<string>('all')
 
-  const languagesInCatalog = useMemo(() => {
-    const used = new Set(courses.map(courseLanguageId))
-    return languageList.filter((l) => used.has(l.id))
-  }, [courses, languageList])
-
   const filtered = useMemo(() => {
     return courses.filter((c) => {
       if (catId !== 'all' && c.categoryId !== catId) return false
@@ -153,7 +148,7 @@ export function CoursesPage() {
                 onChange={(e) => setLangId(e.target.value)}
               >
                 <option value="all">{t('ui_catalog_filter_all_languages', { defaultValue: 'All languages' })}</option>
-                {languagesInCatalog.map((l) => (
+                {languageList.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
                   </option>

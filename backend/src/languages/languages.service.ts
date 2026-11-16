@@ -25,10 +25,18 @@ export class LanguagesService {
 
   async ensureDefaultEnglish() {
     const exists = await this.languages.findOne({ where: { id: DEFAULT_LANGUAGE_ID } })
-    if (exists) return exists
-    return this.languages.save(
-      this.languages.create({ id: DEFAULT_LANGUAGE_ID, code: 'en', name: 'English' }),
-    )
+    if (!exists) {
+      await this.languages.save(
+        this.languages.create({ id: DEFAULT_LANGUAGE_ID, code: 'en', name: 'English' }),
+      )
+    }
+    const es = await this.languages.findOne({ where: { id: 'lang-es' } })
+    if (!es) {
+      await this.languages.save(
+        this.languages.create({ id: 'lang-es', code: 'es', name: 'Spanish' }),
+      )
+    }
+    return this.languages.findOneOrFail({ where: { id: DEFAULT_LANGUAGE_ID } })
   }
 
   private normalizeCode(raw: string): string {
