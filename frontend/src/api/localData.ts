@@ -381,6 +381,33 @@ export async function fetchMyCertificates(): Promise<Certificate[]> {
   }))
 }
 
+/** Admin: fetch any user's certificate by number or id. */
+export async function fetchAdminCertificate(idOrNumber: string): Promise<Certificate> {
+  const c = await apiJson<Certificate>(`/api/certificates/admin/${encodeURIComponent(idOrNumber)}`)
+  return {
+    ...c,
+    issuedAt: typeof c.issuedAt === 'string' ? c.issuedAt : String(c.issuedAt),
+    expiresAt: c.expiresAt == null ? null : typeof c.expiresAt === 'string' ? c.expiresAt : String(c.expiresAt),
+  }
+}
+
+export type AdminOrderBilling =
+  | { available: false; reason: string }
+  | {
+      available: true
+      receiptUrl: string | null
+      invoiceUrl: string | null
+      invoicePdf: string | null
+      paymentStatus: string
+      livemode: boolean
+      paymentIntentId: string | null
+      dashboardUrl: string | null
+    }
+
+export async function fetchAdminOrderBilling(orderId: string): Promise<AdminOrderBilling> {
+  return apiJson<AdminOrderBilling>(`/api/admin/orders/${encodeURIComponent(orderId)}/billing`)
+}
+
 export async function issueCertificate(courseId: string): Promise<Certificate> {
   const c = await apiJson<Certificate>('/api/certificates/issue', {
     method: 'POST',

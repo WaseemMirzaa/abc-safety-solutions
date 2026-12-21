@@ -101,6 +101,13 @@ export class CertificatesService {
     throw new BadRequestException('Could not allocate certificate number')
   }
 
+  /** Admin: full certificate (by number, uuid) for any user. */
+  async adminGet(idOrNumber: string) {
+    const found = await this.findByPublicId(idOrNumber)
+    if (!found) throw new NotFoundException('Certificate not found')
+    return this.enrichForDisplay(found)
+  }
+
   /** Public lookup by certificate number (#100001) or legacy UUID. */
   async verifyPublic(id: string) {
     const found = await this.findByPublicId(id)
