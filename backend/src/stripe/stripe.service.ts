@@ -161,6 +161,11 @@ export class StripeService {
     const session = await this.client().checkout.sessions.retrieve(sessionId, {
       expand: ['invoice', 'payment_intent.latest_charge'],
     })
+    return this.billingLinksFromSession(session)
+  }
+
+  /** Receipt/invoice links from a session already retrieved with invoice + payment_intent.latest_charge expanded. */
+  private billingLinksFromSession(session: Stripe.Checkout.Session): CheckoutBillingLinks {
     let invoiceUrl: string | null = null
     let invoicePdf: string | null = null
     let receiptUrl: string | null = null
@@ -187,7 +192,7 @@ export class StripeService {
     const session = await this.client().checkout.sessions.retrieve(sessionId, {
       expand: ['invoice', 'payment_intent.latest_charge'],
     })
-    const links = await this.billingLinksForSession(sessionId)
+    const links = this.billingLinksFromSession(session)
     const pi = session.payment_intent
     const paymentIntentId = typeof pi === 'string' ? pi : (pi?.id ?? null)
     const livemode = Boolean(session.livemode)
