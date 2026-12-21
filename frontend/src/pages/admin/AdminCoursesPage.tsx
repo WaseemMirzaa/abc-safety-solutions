@@ -641,7 +641,7 @@ export function AdminCoursesPage() {
                 type="number"
                 min={1}
                 className="input-pro mt-1.5 w-full"
-                placeholder="Leave empty for no expiry"
+                placeholder="Leave empty = never expires (certificate prints “Lifetime”)"
                 value={draft.certificateValidityDays ?? ''}
                 onChange={(e) => {
                   const v = e.target.value
@@ -651,7 +651,23 @@ export function AdminCoursesPage() {
                   })
                 }}
               />
-              <p className="mt-1 text-[11px] text-slate-500">Learners see this on the course page and on issued certificates.</p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Set this for any course whose certificate must expire or be renewed. Empty means the certificate
+                prints “Lifetime”. The period is fixed on each certificate on the day it is issued.
+              </p>
+              <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Regulation quoted on certificate
+              </label>
+              <textarea
+                className="input-pro mt-1.5 w-full"
+                rows={3}
+                placeholder="e.g. OSHA 29 CFR 1910.120(e) — HAZWOPER 40-hour initial training. Leave empty to use the category text."
+                value={draft.certificationText ?? ''}
+                onChange={(e) => setDraft({ ...draft, certificationText: e.target.value })}
+              />
+              <p className="mt-1 text-[11px] text-slate-500">
+                Printed under “Regulation quoted” on this course’s certificates, including ones already issued.
+              </p>
             </div>
             <div className="space-y-4">
               <div>

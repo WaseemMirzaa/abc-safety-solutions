@@ -27,6 +27,7 @@ export type CourseDto = {
   published: boolean
   popular: boolean
   certificateValidityDays?: number | null
+  certificationText?: string | null
   narrationStatus: 'none' | 'partial' | 'ready' | 'failed'
 }
 
@@ -71,6 +72,7 @@ export class CoursesService {
       published: c.published,
       popular: Boolean(c.popular),
       certificateValidityDays: c.certificateValidityDays,
+      certificationText: c.certificationText ?? null,
       narrationStatus: c.narrationStatus ?? 'none',
     }
   }
@@ -123,6 +125,7 @@ export class CoursesService {
       ...data,
       languageId: data.languageId?.trim() || DEFAULT_LANGUAGE_ID,
       certificateValidityDays: data.certificateValidityDays ?? null,
+      certificationText: data.certificationText?.trim() || null,
       slideImageUrls: data.slideImageUrls ?? null,
       slides: data.slides ?? null,
       published: data.published ?? false,

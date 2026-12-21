@@ -29,6 +29,14 @@ class AdminPatchCertDto {
   @IsOptional()
   @IsString()
   certificationText?: string | null
+
+  @IsOptional()
+  @IsString()
+  issuedAt?: string
+
+  @IsOptional()
+  @IsString()
+  expiresAt?: string | null
 }
 
 @Controller('certificates')

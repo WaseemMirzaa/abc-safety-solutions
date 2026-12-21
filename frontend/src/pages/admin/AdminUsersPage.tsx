@@ -222,17 +222,17 @@ function UserDetailPanel({ detail, onClose }: { detail: AdminUserDetail; onClose
       courseId: string
       courseTitle: string
       enrollments: AdminUserDetail['enrollments']
-      certificate: AdminUserDetail['certificates'][0] | null
+      certificates: AdminUserDetail['certificates']
     }>()
     for (const e of detail.enrollments) {
       if (!map.has(e.courseId)) {
-        map.set(e.courseId, { courseId: e.courseId, courseTitle: e.courseTitle, enrollments: [], certificate: null })
+        map.set(e.courseId, { courseId: e.courseId, courseTitle: e.courseTitle, enrollments: [], certificates: [] })
       }
       map.get(e.courseId)!.enrollments.push(e)
     }
     for (const c of detail.certificates) {
       if (c.courseId && map.has(c.courseId)) {
-        map.get(c.courseId)!.certificate = c
+        map.get(c.courseId)!.certificates.push(c)
       }
     }
     for (const g of map.values()) {
@@ -269,33 +269,34 @@ function UserDetailPanel({ detail, onClose }: { detail: AdminUserDetail; onClose
       ) : (
         <div className="mt-6 space-y-5">
           {courseGroups.map((group) => {
-            const cert = group.certificate
-            const certExpired = cert?.expiresAt ? new Date(cert.expiresAt) <= now : false
-            const certStatus = cert ? (certExpired ? 'Expired' : 'Active') : null
             return (
               <div key={group.courseId} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
                   <h3 className="text-sm font-semibold text-brand-900">{group.courseTitle}</h3>
-                  {cert ? (
-                    <div className="flex items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${certStatus === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}`}>
-                        {certStatus}
-                      </span>
+                  <span className="text-[11px] text-slate-500">
+                    {group.certificates.length} certificate{group.certificates.length !== 1 ? 's' : ''}
+                  </span>
+                </div>
+
+                {group.certificates.map((cert) => {
+                  const certExpired = cert.expiresAt ? new Date(cert.expiresAt) <= now : false
+                  return (
+                    <div key={cert.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-slate-100 bg-emerald-50/50 px-4 py-2 text-xs text-slate-600">
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${certExpired ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}`}>
+                          {certExpired ? 'Expired' : 'Active'}
+                        </span>
+                        <div><span className="font-medium text-slate-500">Cert # </span>{cert.certificateNumber}</div>
+                        <div><span className="font-medium text-slate-500">Issued </span>{new Date(cert.issuedAt).toLocaleDateString()}</div>
+                        <div><span className="font-medium text-slate-500">Expires </span>{cert.expiresAt ? new Date(cert.expiresAt).toLocaleDateString() : 'Lifetime'}</div>
+                        <div><span className="font-medium text-slate-500">Source </span>{cert.source}</div>
+                      </div>
                       <a href={`/certificates/${cert.id}`} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-sky-700 hover:underline">
                         View Certificate
                       </a>
                     </div>
-                  ) : null}
-                </div>
-
-                {cert ? (
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-1 border-b border-slate-100 bg-emerald-50/50 px-4 py-2 text-xs text-slate-600 sm:grid-cols-4">
-                    <div><span className="font-medium text-slate-500">Cert # </span>{cert.certificateNumber}</div>
-                    <div><span className="font-medium text-slate-500">Issued </span>{new Date(cert.issuedAt).toLocaleDateString()}</div>
-                    <div><span className="font-medium text-slate-500">Expires </span>{cert.expiresAt ? new Date(cert.expiresAt).toLocaleDateString() : '—'}</div>
-                    <div><span className="font-medium text-slate-500">Source </span>{cert.source}</div>
-                  </div>
-                ) : null}
+                  )
+                })}
 
                 <div className="divide-y divide-slate-100">
                   {group.enrollments.map((enr, ei) => {

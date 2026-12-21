@@ -109,6 +109,11 @@ export class AdminCourseDto {
   @Type(() => Number)
   certificateValidityDays?: number | null
 
+  /** Regulation wording printed on the certificate; blank = use the category text. */
+  @IsOptional()
+  @IsString()
+  certificationText?: string | null
+
   @IsString()
   imageUrl: string
 

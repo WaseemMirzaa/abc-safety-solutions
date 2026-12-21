@@ -101,6 +101,8 @@ export type Course = {
   slideCount: number
   /** Days until certificate expires after issue; null/undefined = no expiry. */
   certificateValidityDays?: number | null
+  /** Regulation wording printed on this course's certificate; empty = use the category text. */
+  certificationText?: string | null
   /** @deprecated Legacy image-only slides; use `slides`. */
   slideImageUrls?: string[]
   /** Ordered learner content: images, PDFs, PowerPoint (.pptx), or videos. */

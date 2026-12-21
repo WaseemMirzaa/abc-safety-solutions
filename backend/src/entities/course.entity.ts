@@ -42,6 +42,10 @@ export class CourseEntity {
   @Column({ type: 'int', nullable: true })
   certificateValidityDays: number | null
 
+  /** Regulation wording printed on this course's certificate. Null = fall back to the category text. */
+  @Column({ type: 'text', nullable: true })
+  certificationText: string | null
+
   @Column({ type: 'text' })
   imageUrl: string
 
