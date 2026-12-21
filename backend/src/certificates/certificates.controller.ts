@@ -68,6 +68,13 @@ export class CertificatesController {
     return this.certs.deleteManual(u.id, id)
   }
 
+  /** Admin: view any user's certificate. */
+  @Get('admin/:id')
+  @UseGuards(AdminGuard)
+  adminGet(@Param('id') id: string) {
+    return this.certs.adminGet(id)
+  }
+
   /** Admin: correct attendee name / course name / category on any certificate. */
   @Patch('admin/:id')
   @UseGuards(AdminGuard)

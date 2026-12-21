@@ -4,7 +4,12 @@ import { Search, ShoppingBag } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { ApiError } from '@/api/client'
 import { OrderDiscountSummary } from '@/components/OrderDiscountSummary'
-import { adminToggleOrderRefund, fetchAdminOrders, type AdminOrderRow } from '@/api/localData'
+import {
+  adminToggleOrderRefund,
+  fetchAdminOrderBilling,
+  fetchAdminOrders,
+  type AdminOrderRow,
+} from '@/api/localData'
 import { formatUsd } from '@/lib/pricing'
 import { isPaidStripeOrder } from '@/lib/courseAccess'
 import { qk } from '@/api/queryKeys'
@@ -26,6 +31,12 @@ export function AdminOrdersPage() {
     queryFn: () => fetchAdminOrders(filterParams),
   })
   const [selected, setSelected] = useState<AdminOrderRow | null>(null)
+  const { data: billing, isLoading: billingLoading } = useQuery({
+    queryKey: ['admin-order-billing', selected?.orderId],
+    queryFn: () => fetchAdminOrderBilling(selected!.orderId),
+    enabled: Boolean(selected && isPaidStripeOrder(selected.orderId)),
+    staleTime: 60_000,
+  })
   const [refundBusy, setRefundBusy] = useState(false)
   const [refundErr, setRefundErr] = useState<string | null>(null)
 
@@ -193,6 +204,58 @@ export function AdminOrdersPage() {
                   <dd className="mt-1 text-slate-800">Enrollment granted</dd>
                 </div>
               </dl>
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Stripe payment</p>
+                {!isPaidStripeOrder(selected.orderId) ? (
+                  <p className="mt-2 text-slate-600">
+                    No Stripe payment: this order was free or discounted to $0 (ID {selected.orderId.split('_')[0]}_…).
+                  </p>
+                ) : billingLoading ? (
+                  <p className="mt-2 text-slate-500">Loading Stripe receipt…</p>
+                ) : billing && billing.available ? (
+                  <div className="mt-2 space-y-2">
+                    <p className="text-slate-700">
+                      Status: <span className="font-semibold">{billing.paymentStatus}</span>{' '}
+                      <span
+                        className={`ml-1 rounded px-1.5 py-0.5 text-[11px] font-bold uppercase ${
+                          billing.livemode ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'
+                        }`}
+                      >
+                        {billing.livemode ? 'Live' : 'Test mode – no real money'}
+                      </span>
+                    </p>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1">
+                      {billing.receiptUrl ? (
+                        <a href={billing.receiptUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-sky-700 hover:underline">
+                          View Stripe receipt
+                        </a>
+                      ) : null}
+                      {billing.invoiceUrl ? (
+                        <a href={billing.invoiceUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-sky-700 hover:underline">
+                          View invoice
+                        </a>
+                      ) : null}
+                      {billing.invoicePdf ? (
+                        <a href={billing.invoicePdf} target="_blank" rel="noopener noreferrer" className="font-medium text-sky-700 hover:underline">
+                          Download invoice PDF
+                        </a>
+                      ) : null}
+                      {billing.dashboardUrl ? (
+                        <a href={billing.dashboardUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-sky-700 hover:underline">
+                          Open in Stripe Dashboard
+                        </a>
+                      ) : null}
+                    </div>
+                    {!billing.receiptUrl && !billing.invoiceUrl ? (
+                      <p className="text-xs text-slate-500">Stripe has not produced a receipt for this payment.</p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-amber-800">
+                    {billing && !billing.available ? billing.reason : 'Could not load the Stripe receipt.'}
+                  </p>
+                )}
+              </div>
               <OrderDiscountSummary
                 listPriceCents={selected.listPriceCents}
                 amountCents={selected.amountCents}

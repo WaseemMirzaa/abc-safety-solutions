@@ -182,6 +182,26 @@ export class StripeService {
     return { receiptUrl, invoiceUrl, invoicePdf }
   }
 
+  /** Admin: Stripe receipt, invoice and dashboard links for a paid Checkout session (cs_…). */
+  async adminBillingForOrder(sessionId: string) {
+    const session = await this.client().checkout.sessions.retrieve(sessionId, {
+      expand: ['invoice', 'payment_intent.latest_charge'],
+    })
+    const links = await this.billingLinksForSession(sessionId)
+    const pi = session.payment_intent
+    const paymentIntentId = typeof pi === 'string' ? pi : (pi?.id ?? null)
+    const livemode = Boolean(session.livemode)
+    return {
+      ...links,
+      paymentStatus: session.payment_status,
+      livemode,
+      paymentIntentId,
+      dashboardUrl: paymentIntentId
+        ? `https://dashboard.stripe.com/${livemode ? '' : 'test/'}payments/${paymentIntentId}`
+        : null,
+    }
+  }
+
   async fulfillSession(sessionId: string, userId: string): Promise<CheckoutConfirmation> {
     const session = await this.client().checkout.sessions.retrieve(sessionId, {
       expand: ['payment_intent'],

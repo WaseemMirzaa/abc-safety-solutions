@@ -8,7 +8,12 @@ import { Button } from '@/components/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { AdminModal } from '@/components/admin/AdminModal'
 import { useAuth } from '@/contexts/AuthContext'
-import { fetchCategories, fetchMyCertificates, updateManualCertificate } from '@/api/localData'
+import {
+  fetchAdminCertificate,
+  fetchCategories,
+  fetchMyCertificates,
+  updateManualCertificate,
+} from '@/api/localData'
 import { xhrUploadForm } from '@/api/client'
 import { qk } from '@/api/queryKeys'
 import { certificateCopyText, certificateDisplayId, findCertificateById, formatCertDate } from '@/lib/certificateDisplay'
@@ -56,8 +61,19 @@ export function CertificateViewPage() {
     enabled: Boolean(user),
   })
 
-  const cert = findCertificateById(certs, certificateId)
+  const ownCert = findCertificateById(certs, certificateId)
+  const isAdmin = user?.role === 'admin'
+  // Admins opening another user's certificate (from Admin → Users): it is not in their own list.
+  const { data: adminCert, isLoading: adminLoading } = useQuery({
+    queryKey: ['admin-certificate', certificateId],
+    queryFn: () => fetchAdminCertificate(certificateId),
+    enabled: Boolean(user && isAdmin && !isLoading && !ownCert && certificateId),
+    retry: false,
+  })
+  const cert = ownCert ?? adminCert
+  const viewingOthers = Boolean(cert && !ownCert)
   const isManual = cert?.source === 'manual'
+  const backTo = viewingOthers ? '/admin/users' : '/certificates'
 
   const [editOpen, setEditOpen] = useState(false)
   const [form, setForm] = useState({ title: '', issuedAt: TODAY, expiresAt: '', notes: '', fileUrl: '' })
@@ -130,7 +146,7 @@ export function CertificateViewPage() {
     )
   }
 
-  if (isLoading) {
+  if (isLoading || (!ownCert && isAdmin && adminLoading)) {
     return (
       <Container className="py-16">
         <p className="text-center text-slate-500">{t('ui_cert_view_loading')}</p>
@@ -142,7 +158,7 @@ export function CertificateViewPage() {
     return (
       <Container className="py-16 text-center">
         <p className="font-medium text-brand-900">{t('ui_cert_view_not_found')}</p>
-        <Link to="/certificates" className="mt-6 inline-block">
+        <Link to={backTo} className="mt-6 inline-block">
           <Button variant="secondary">{t('ui_cert_view_back_list')}</Button>
         </Link>
       </Container>
@@ -155,7 +171,7 @@ export function CertificateViewPage() {
         {/* Header bar */}
         <div className="print:hidden flex flex-wrap items-center justify-between gap-4">
           <Link
-            to="/certificates"
+            to={backTo}
             className="inline-flex items-center gap-2 text-sm font-medium text-sky-800 transition hover:text-sky-950"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -168,7 +184,7 @@ export function CertificateViewPage() {
             <CopyCertificateIdButton text={certificateCopyText(cert)} />
           </div>
           <div className="flex items-center gap-2">
-            {isManual && (
+            {isManual && !viewingOthers && (
               <Button type="button" variant="secondary" className="gap-2" onClick={openEdit}>
                 <Pencil className="h-4 w-4" />
                 Edit
