@@ -83,6 +83,7 @@ export class AdminCoursesController {
       durationMinutes: content.durationMinutes,
       slideCount: content.slideCount,
       certificateValidityDays: dto.certificateValidityDays ?? null,
+      certificationText: dto.certificationText?.trim() || null,
       imageUrl: dto.imageUrl,
       published: dto.published,
       popular: dto.popular,
@@ -114,6 +115,10 @@ export class AdminCoursesController {
       imageUrl: dto.imageUrl,
       published: dto.published,
       popular: dto.popular,
+    }
+    // Only touch the regulation text when the client sent it (older admin pages omit it).
+    if (dto.certificationText !== undefined) {
+      patch.certificationText = dto.certificationText?.trim() || null
     }
     if (dto.slides !== undefined) {
       patch.slides = content.slides?.length ? content.slides : []

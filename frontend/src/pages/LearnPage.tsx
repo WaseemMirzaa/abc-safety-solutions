@@ -669,7 +669,9 @@ export function LearnPage() {
   const passCert =
     freshCert && freshCert.courseId === course.id
       ? freshCert
-      : certs.filter((x) => x.courseId === course.id).at(-1)
+      : certs
+          .filter((x) => x.courseId === course.id)
+          .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime())[0]
 
   if (showTest) {
     const passed = customPassed

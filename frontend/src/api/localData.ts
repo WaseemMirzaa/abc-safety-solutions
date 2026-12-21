@@ -61,6 +61,7 @@ function asCourse(row: Course): Course {
     slides,
     certificateValidityDays:
       row.certificateValidityDays === undefined ? null : row.certificateValidityDays,
+    certificationText: row.certificationText ?? null,
   }
 }
 
@@ -391,6 +392,23 @@ export async function fetchAdminCertificate(idOrNumber: string): Promise<Certifi
   }
 }
 
+/** Admin: correct dates / names / regulation wording on any issued certificate. */
+export async function adminPatchCertificate(
+  id: string,
+  body: {
+    userName?: string
+    courseName?: string
+    certificationText?: string | null
+    issuedAt?: string
+    expiresAt?: string | null
+  },
+) {
+  return apiJson<Certificate>(`/api/certificates/admin/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  })
+}
+
 export type AdminOrderBilling =
   | { available: false; reason: string }
   | {
@@ -438,6 +456,7 @@ function courseToAdminPayload(c: Course): Record<string, unknown> {
     durationMinutes: c.durationMinutes,
     slideCount: c.slideCount,
     certificateValidityDays: c.certificateValidityDays ?? null,
+    certificationText: c.certificationText?.trim() || null,
     imageUrl: c.imageUrl,
     published: c.published,
     popular: Boolean(c.popular),

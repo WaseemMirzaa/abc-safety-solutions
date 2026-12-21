@@ -14,6 +14,7 @@ export class SchemaMigrationsService implements OnModuleInit {
     await this.renameHomeLaborCategory()
     await this.ensureEnrollmentOrderIdWidth()
     await this.ensureCoursePopular()
+    await this.ensureCourseCertificationText()
     await this.ensureCourseDiscountPercent()
     await this.ensurePromoCodesTable()
     await this.ensureEnrollmentPricingColumns()
@@ -121,6 +122,18 @@ export class SchemaMigrationsService implements OnModuleInit {
       await this.dataSource.query(
         `ALTER TABLE courses ADD COLUMN popular TINYINT(1) NOT NULL DEFAULT 0`,
       )
+    }
+  }
+
+  /** Additive: per-course regulation text for certificates (nullable, existing rows untouched). */
+  private async ensureCourseCertificationText() {
+    const col = await this.dataSource.query<{ n: number }[]>(
+      `SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'courses' AND COLUMN_NAME = 'certificationText'`,
+    )
+    if (Number(col[0]?.n ?? 0) === 0) {
+      this.log.warn('courses.certificationText missing; adding column')
+      await this.dataSource.query(`ALTER TABLE courses ADD COLUMN certificationText TEXT NULL`)
     }
   }
 

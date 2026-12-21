@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { AdminModal } from '@/components/admin/AdminModal'
 import { useAuth } from '@/contexts/AuthContext'
 import {
+  adminPatchCertificate,
   fetchAdminCertificate,
   fetchCategories,
   fetchMyCertificates,
@@ -87,6 +88,47 @@ export function CertificateViewPage() {
     setForm(formFromCert(cert))
     setFormErr('')
     setEditOpen(true)
+  }
+
+  // Admin correction of an issued certificate (dates, attendee/course name, regulation wording).
+  const [fixOpen, setFixOpen] = useState(false)
+  const [fix, setFix] = useState({ userName: '', courseName: '', issuedAt: '', expiresAt: '', certificationText: '' })
+  const [fixBusy, setFixBusy] = useState(false)
+  const [fixErr, setFixErr] = useState('')
+
+  const openFix = () => {
+    if (!cert) return
+    setFix({
+      userName: cert.userName ?? '',
+      courseName: cert.courseName ?? '',
+      issuedAt: cert.issuedAt ? cert.issuedAt.slice(0, 10) : TODAY,
+      expiresAt: cert.expiresAt ? cert.expiresAt.slice(0, 10) : '',
+      certificationText: cert.certificationText ?? '',
+    })
+    setFixErr('')
+    setFixOpen(true)
+  }
+
+  const saveFix = async () => {
+    if (!cert) return
+    setFixBusy(true)
+    setFixErr('')
+    try {
+      await adminPatchCertificate(cert.id, {
+        userName: fix.userName.trim() || undefined,
+        courseName: fix.courseName.trim() || undefined,
+        issuedAt: fix.issuedAt || undefined,
+        expiresAt: fix.expiresAt || null,
+        certificationText: fix.certificationText.trim() || null,
+      })
+      await qc.invalidateQueries({ queryKey: ['admin-certificate', certificateId] })
+      await qc.invalidateQueries({ queryKey: qk.certificates })
+      setFixOpen(false)
+    } catch (e) {
+      setFixErr(e instanceof Error ? e.message : 'Save failed.')
+    } finally {
+      setFixBusy(false)
+    }
   }
 
   const closeEdit = () => {
@@ -184,6 +226,12 @@ export function CertificateViewPage() {
             <CopyCertificateIdButton text={certificateCopyText(cert)} />
           </div>
           <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Button type="button" variant="secondary" className="gap-2" onClick={openFix}>
+                <Pencil className="h-4 w-4" />
+                Correct dates / wording
+              </Button>
+            )}
             {isManual && !viewingOthers && (
               <Button type="button" variant="secondary" className="gap-2" onClick={openEdit}>
                 <Pencil className="h-4 w-4" />
@@ -237,6 +285,48 @@ export function CertificateViewPage() {
           )}
         </div>
       </Container>
+
+      {fixOpen && (
+        <AdminModal title="Correct certificate" onClose={() => setFixOpen(false)}>
+          <p className="mb-4 text-xs text-slate-600">
+            Fixes this certificate only; its number stays the same. Leave the expiry empty for “Lifetime”.
+          </p>
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Attendee name</label>
+              <input className="input-pro mt-1.5 w-full" value={fix.userName} onChange={(e) => setFix((f) => ({ ...f, userName: e.target.value }))} />
+            </div>
+            <div>
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Course name</label>
+              <input className="input-pro mt-1.5 w-full" value={fix.courseName} onChange={(e) => setFix((f) => ({ ...f, courseName: e.target.value }))} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Course date (issued)</label>
+                <input type="date" className="input-pro mt-1.5 w-full" value={fix.issuedAt} onChange={(e) => setFix((f) => ({ ...f, issuedAt: e.target.value }))} />
+              </div>
+              <div>
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Expiration date</label>
+                <input type="date" className="input-pro mt-1.5 w-full" value={fix.expiresAt} onChange={(e) => setFix((f) => ({ ...f, expiresAt: e.target.value }))} />
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">Regulation quoted</label>
+              <textarea className="input-pro mt-1.5 w-full" rows={3} value={fix.certificationText} onChange={(e) => setFix((f) => ({ ...f, certificationText: e.target.value }))} />
+              <p className="mt-1 text-[11px] text-slate-500">
+                If the course has its own regulation text set in Admin → Courses, that text is shown instead.
+              </p>
+            </div>
+          </div>
+          {fixErr ? <p className="mt-3 text-xs font-medium text-red-600">{fixErr}</p> : null}
+          <div className="mt-6 flex gap-2">
+            <Button type="button" disabled={fixBusy} onClick={() => void saveFix()}>
+              {fixBusy ? 'Saving…' : 'Save'}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setFixOpen(false)}>Cancel</Button>
+          </div>
+        </AdminModal>
+      )}
 
       {/* Edit modal for manual certs */}
       {editOpen && (

@@ -56,14 +56,18 @@ export class CertificatesService {
         cert.courseName = course.title.trim() || cert.courseName
         cert.categoryId = course.categoryId
         const cat = await this.categories.findOne({ where: { id: course.categoryId } })
-        if (cat) {
-          const certText = cat.certificationText?.trim()
-          if (certText && !this.isInvalidCertificationLine(certText)) {
-            cert.certificationText = certText
-          } else {
-            cert.certificationText = cat.name?.trim() || null
-          }
+        // Regulation wording: course-specific text wins, then what was stored on the
+        // certificate at issue time, then the category text, then the category name.
+        const usable = (text?: string | null) => {
+          const t = text?.trim()
+          return t && !this.isInvalidCertificationLine(t) ? t : null
         }
+        cert.certificationText =
+          usable(course.certificationText) ??
+          usable(cert.certificationText) ??
+          usable(cat?.certificationText) ??
+          cat?.name?.trim() ??
+          null
       }
     }
 
@@ -132,15 +136,25 @@ export class CertificatesService {
   }
 
   async issue(userId: string, courseId: string, userName: string) {
-    await this.enrollments.assertEnrolled(userId, courseId)
+    const enrollment = await this.enrollments.assertEnrolled(userId, courseId)
     const prog = await this.progress.findOne({ where: { userId, courseId } })
     if (!prog?.completedSlides) throw new BadRequestException('Complete all slides first')
     const hasTest = await this.hasPublishedTest(courseId)
     if (hasTest && !prog.testPassed) throw new BadRequestException('Pass the knowledge check first')
     if (!hasTest && !prog.testPassed) throw new BadRequestException('Complete the knowledge check first')
 
-    const existing = await this.certs.findOne({ where: { userId, courseId } })
-    if (existing) return existing
+    // Reuse the current certificate only while it is still valid and was issued for this
+    // purchase. After it expires, or after a repurchase, a passing result is a renewal and
+    // gets a NEW certificate (new number, new dates); the old one stays on record.
+    const latest = await this.certs.findOne({
+      where: { userId, courseId, source: 'platform' },
+      order: { issuedAt: 'DESC' },
+    })
+    if (latest) {
+      const expired = latest.expiresAt != null && new Date(latest.expiresAt).getTime() < Date.now()
+      const repurchased = new Date(enrollment.purchasedAt).getTime() > new Date(latest.issuedAt).getTime()
+      if (!expired && !repurchased) return latest
+    }
 
     const course = await this.courses.findOne({ where: { id: courseId } })
     if (!course) throw new BadRequestException('Course missing')
@@ -162,7 +176,7 @@ export class CertificatesService {
       categoryId: course.categoryId,
       courseName: course.title,
       userName,
-      certificationText: cat?.certificationText ?? null,
+      certificationText: course.certificationText?.trim() || cat?.certificationText || null,
       issuedAt,
       expiresAt,
       source: 'platform',
@@ -227,10 +241,19 @@ export class CertificatesService {
       courseName?: string
       categoryId?: string
       certificationText?: string | null
+      issuedAt?: string
+      expiresAt?: string | null
     },
   ) {
     const row = await this.certs.findOne({ where: { id: certId } })
     if (!row) throw new NotFoundException('Certificate not found')
+    const parseDate = (v: string, label: string) => {
+      const d = new Date(v)
+      if (Number.isNaN(d.getTime())) throw new BadRequestException(`Invalid ${label} date`)
+      return d
+    }
+    if (patch.issuedAt) row.issuedAt = parseDate(patch.issuedAt, 'issued')
+    if (patch.expiresAt !== undefined) row.expiresAt = patch.expiresAt ? parseDate(patch.expiresAt, 'expiry') : null
     if (patch.userName !== undefined) row.userName = patch.userName.trim() || row.userName
     if (patch.courseName !== undefined) row.courseName = patch.courseName.trim() || row.courseName
     if (patch.categoryId !== undefined) row.categoryId = patch.categoryId.trim() || row.categoryId
