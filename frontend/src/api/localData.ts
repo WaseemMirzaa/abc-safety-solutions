@@ -160,6 +160,8 @@ export type AdminOrderRow = {
   promoCode: string | null
   promoDiscountPercent: number
   refunded: boolean
+  /** The same user paid for this course more than once (and neither payment is refunded). */
+  duplicatePayment?: boolean
 }
 
 export type OrdersFilter = {

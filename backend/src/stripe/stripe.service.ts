@@ -118,6 +118,8 @@ export class StripeService {
     const user = await this.users.findOne({ where: { id: params.userId } })
     if (!user) throw new NotFoundException('User not found')
 
+    await this.enrollments.assertCanPurchase(params.userId, params.courseId)
+
     const customerId = await this.getOrCreateCustomer(user)
     const discountNote =
       pricing.courseDiscountPercent > 0 || pricing.promoDiscountPercent > 0
@@ -224,7 +226,13 @@ export class StripeService {
     if (!course) throw new NotFoundException('Course not found')
 
     const pricing = this.pricingFromSessionMetadata(session, course.priceCents)
-    await this.enrollments.enrollFromOrder(userId, courseId, session.id, pricing)
+    await this.enrollments.enrollFromOrder(
+      userId,
+      courseId,
+      session.id,
+      pricing,
+      session.created ? new Date(session.created * 1000) : undefined,
+    )
     if (pricing.promoCode) {
       await this.promoCodes.recordRedemption(pricing.promoCode)
     }
@@ -292,7 +300,13 @@ export class StripeService {
     if (!userId || !courseId || session.payment_status !== 'paid') return
     const course = await this.courses.findEntity(courseId)
     const pricing = this.pricingFromSessionMetadata(session, course?.priceCents ?? 0)
-    await this.enrollments.enrollFromOrder(userId, courseId, session.id, pricing)
+    await this.enrollments.enrollFromOrder(
+      userId,
+      courseId,
+      session.id,
+      pricing,
+      session.created ? new Date(session.created * 1000) : undefined,
+    )
     if (pricing.promoCode) {
       await this.promoCodes.recordRedemption(pricing.promoCode)
     }

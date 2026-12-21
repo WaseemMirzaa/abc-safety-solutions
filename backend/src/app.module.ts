@@ -17,6 +17,7 @@ import { PromoCodeEntity } from './entities/promo-code.entity'
 import { TestAttemptEntity } from './entities/test-attempt.entity'
 import { NotificationEntity } from './entities/notification.entity'
 import { DeviceTokenEntity } from './entities/device-token.entity'
+import { PurchaseEntity } from './entities/purchase.entity'
 import { NotificationsModule } from './notifications/notifications.module'
 import { AuthModule } from './auth/auth.module'
 import { UsersModule } from './users/users.module'
@@ -69,6 +70,7 @@ import { SchemaMigrationsService } from './database/schema-migrations.service'
           TestAttemptEntity,
           NotificationEntity,
           DeviceTokenEntity,
+          PurchaseEntity,
         ],
         autoLoadEntities: true,
         synchronize: config.get('NODE_ENV') !== 'production',

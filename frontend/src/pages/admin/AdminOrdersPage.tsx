@@ -158,6 +158,11 @@ export function AdminOrdersPage() {
                     ) : (
                       <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">{t('AdminOrdersPage_80_completed_c674495f10')}</span>
                     )}
+                    {r.duplicatePayment ? (
+                      <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900" title="This customer paid for this course more than once">
+                        Duplicate payment
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Button type="button" variant="secondary" className="!rounded-lg !py-1.5 !text-xs" onClick={(e) => { e.stopPropagation(); setSelected(r) }}>
@@ -256,6 +261,12 @@ export function AdminOrdersPage() {
                   </p>
                 )}
               </div>
+              {selected.duplicatePayment ? (
+                <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  This customer paid for this course more than once. Refund the extra payment from its own row: access
+                  stays active as long as one paid, un-refunded payment remains.
+                </p>
+              ) : null}
               <OrderDiscountSummary
                 listPriceCents={selected.listPriceCents}
                 amountCents={selected.amountCents}

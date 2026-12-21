@@ -1,9 +1,11 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { randomUUID } from 'node:crypto'
 import { Repository } from 'typeorm'
 import { EnrollmentEntity } from '../entities/enrollment.entity'
 import { ProgressEntity } from '../entities/progress.entity'
+import { CertificateEntity } from '../entities/certificate.entity'
+import { PurchasesService } from '../purchases/purchases.service'
 import { CoursesService } from '../courses/courses.service'
 import { PromoCodesService } from '../promo-codes/promo-codes.service'
 import { computeCheckoutPricing } from '../common/pricing.util'
@@ -21,6 +23,9 @@ export class EnrollmentsService {
     private readonly enrollments: Repository<EnrollmentEntity>,
     @InjectRepository(ProgressEntity)
     private readonly progressRows: Repository<ProgressEntity>,
+    @InjectRepository(CertificateEntity)
+    private readonly certs: Repository<CertificateEntity>,
+    private readonly purchases: PurchasesService,
     private readonly courses: CoursesService,
     private readonly promoCodes: PromoCodesService,
   ) {}
@@ -57,6 +62,27 @@ export class EnrollmentsService {
     if (priceCents < 1) return true
     if (isStripePaidOrderId(enrollment.orderId)) return true
     return enrollment.orderId.startsWith('disc_')
+  }
+
+  /**
+   * Refuse a new paid checkout when the learner already owns a paid, active copy of the course
+   * (this is what produced duplicate charges). Repurchase stays open after a refund, after all
+   * quiz attempts are used up, or once their certificate for the course has expired (renewal).
+   */
+  async assertCanPurchase(userId: string, courseId: string) {
+    const e = await this.enrollments.findOne({ where: { userId, courseId } })
+    if (!e || e.refunded || e.attemptsExhausted) return
+    const course = await this.courses.findEntity(courseId)
+    if (!course || course.priceCents < 1) return
+    if (!this.hasAccessFor(e, course.priceCents)) return
+    const latest = await this.certs.findOne({
+      where: { userId, courseId, source: 'platform' },
+      order: { issuedAt: 'DESC' },
+    })
+    if (latest?.expiresAt && new Date(latest.expiresAt).getTime() < Date.now()) return
+    throw new ConflictException(
+      'You already own this course, so you have not been charged again. Open it from My courses.',
+    )
   }
 
   async enrollDirect(userId: string, courseId: string) {
@@ -133,7 +159,12 @@ export class EnrollmentsService {
     courseId: string,
     orderId: string,
     pricing?: EnrollmentPricingSnapshot,
+    paidAt?: Date,
   ) {
+    // Every paid Stripe payment keeps its own record, even when it is a repeat purchase.
+    if (isStripePaidOrderId(orderId)) {
+      await this.purchases.recordPaid(userId, courseId, orderId, pricing, paidAt)
+    }
     const exists = await this.enrollments.findOne({ where: { userId, courseId } })
     if (exists) {
       const isNewPaidOrder = isStripePaidOrderId(orderId) && exists.orderId !== orderId

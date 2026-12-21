@@ -15,6 +15,7 @@ export class SchemaMigrationsService implements OnModuleInit {
     await this.ensureEnrollmentOrderIdWidth()
     await this.ensureCoursePopular()
     await this.ensureCourseCertificationText()
+    await this.ensurePurchasesTable()
     await this.ensureCourseDiscountPercent()
     await this.ensurePromoCodesTable()
     await this.ensureEnrollmentPricingColumns()
@@ -134,6 +135,41 @@ export class SchemaMigrationsService implements OnModuleInit {
     if (Number(col[0]?.n ?? 0) === 0) {
       this.log.warn('courses.certificationText missing; adding column')
       await this.dataSource.query(`ALTER TABLE courses ADD COLUMN certificationText TEXT NULL`)
+    }
+  }
+
+  /** Additive: one row per paid Stripe payment; backfilled once from existing paid enrollments. */
+  private async ensurePurchasesTable() {
+    await this.dataSource.query(`
+      CREATE TABLE IF NOT EXISTS purchases (
+        id VARCHAR(36) NOT NULL PRIMARY KEY,
+        userId VARCHAR(36) NOT NULL,
+        courseId VARCHAR(36) NOT NULL,
+        orderId VARCHAR(255) NOT NULL,
+        purchasedAt DATETIME NOT NULL,
+        listPriceCents INT NULL,
+        amountPaidCents INT NULL,
+        courseDiscountPercent INT NOT NULL DEFAULT 0,
+        promoCode VARCHAR(64) NULL,
+        promoDiscountPercent INT NOT NULL DEFAULT 0,
+        refunded TINYINT(1) NOT NULL DEFAULT 0,
+        UNIQUE KEY UQ_purchases_orderId (orderId),
+        KEY IX_purchases_user_course (userId, courseId)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `)
+    try {
+      const result = await this.dataSource.query(
+        `INSERT IGNORE INTO purchases
+           (id, userId, courseId, orderId, purchasedAt, listPriceCents, amountPaidCents,
+            courseDiscountPercent, promoCode, promoDiscountPercent, refunded)
+         SELECT UUID(), userId, courseId, orderId, purchasedAt, listPriceCents, amountPaidCents,
+                courseDiscountPercent, promoCode, promoDiscountPercent, refunded
+         FROM enrollments WHERE orderId LIKE 'cs\\_%'`,
+      )
+      const added = Number(result?.affectedRows ?? 0)
+      if (added > 0) this.log.log(`Backfilled ${added} paid Stripe order(s) into purchases`)
+    } catch (e) {
+      this.log.warn(`purchases backfill skipped: ${e instanceof Error ? e.message : e}`)
     }
   }
 
