@@ -9,11 +9,13 @@ import { OrdersController } from './orders.controller'
 import { AdminStatsController } from './admin-stats.controller'
 import { MeOrdersController } from './me-orders.controller'
 import { StripeModule } from '../stripe/stripe.module'
+import { PurchasesModule } from '../purchases/purchases.module'
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([EnrollmentEntity, CourseEntity, CertificateEntity, UserEntity]),
     StripeModule,
+    PurchasesModule,
   ],
   controllers: [OrdersController, AdminStatsController, MeOrdersController],
   providers: [OrdersService],
